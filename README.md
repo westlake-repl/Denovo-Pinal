@@ -13,7 +13,7 @@ Also try [SaProt-T/SaProt-O](http://113.45.254.183:9527/) for protein redesign/e
 
 If you have any questions about the paper or the code, feel free to raise an issue!
 
-> We have 2 PhD positions for international students at Westlake University, China! see [here](https://x.com/duguyuan/status/1897101692665258245).  
+> We have 2 PhD positions for international students at Westlake University, China! See [here](https://x.com/duguyuan/status/1897101692665258245).  
 
 ### Environment setup
 
@@ -50,7 +50,7 @@ The `weights/Pinal` directory contains 4 models:
 
 ### Inference with Pinal
 
-Design protein from natural language instruction with the following code!
+Design proteins from natural language instructions with the following code!
 
 ```python
 from utils.design_utils import load_pinal, PinalDesign
@@ -69,7 +69,7 @@ res = PinalDesign(desc="Actin.", num=10,
 # res is a list of designed proteins, sorted by the probability per token. 
 ```
 
-The above code will generate 10 designed proteins based on the input description "Actin.", inferred by T2struct-1.2B and SaProt-T. If you want inference with T2struct-15.5B, set the environment variable `T2struct_NAME` before importing `utils.design_utils` in a fresh Python process, as shown below.
+The above code will generate 10 designed proteins based on the input description "Actin.", inferred by T2struct-1.2B and SaProt-T. If you want to run inference with T2struct-15.5B, set the environment variable `T2struct_NAME` before importing `utils.design_utils` in a fresh Python process, as shown below.
 
 ```python
 import os
@@ -78,7 +78,7 @@ os.environ["T2struct_NAME"] = "T2struct-15.5B"
 from utils.design_utils import load_pinal, PinalDesign
 t2struct, text_tokenizer, structure_tokenizer, saprot, saprot_text_tokenizer, saprot_tokenizer = load_pinal()
 ```
-> Warning: Inferencing with T2struct-15.5B requires at least 40GB GPU memory. On a single NVIDIA A40 GPU, designing 10 proteins takes approximately 1 minute.
+> Warning: Running inference with T2struct-15.5B requires at least 40GB GPU memory. On a single NVIDIA A40 GPU, designing 10 proteins takes approximately 1 minute.
 
 ### Predicting amino acid sequence with SaProt-T
 
@@ -95,7 +95,7 @@ seq = SaProtGeneration(saprot, SaProtInputDict, saprot_tokenizer, saprot_sample_
 # seq = SaProtGeneration(saprot, SaProtInputDict, saprot_tokenizer, saprot_sample_type="argmax")["sequence"]
 
 ```
-The above code makes predictions based on Foldseek tokens. If you want to convert a 3D structure file (e.g., .pdb or .mmcif) into Foldseek tokens, you should download the binary file from [here](https://drive.google.com/file/d/1B_9t3n_nlj8Y3Kpc_mMjtMdY0OPYa7Re/view) and place it in the assets/bin folder. The following code demonstrates how to use it.
+The above code makes predictions based on Foldseek tokens. If you want to convert a 3D structure file (e.g., .pdb or .mmcif) into Foldseek tokens, you should download the binary file from [here](https://drive.google.com/file/d/1B_9t3n_nlj8Y3Kpc_mMjtMdY0OPYa7Re/view) and place it in the `assets/bin` folder. The following code demonstrates how to use it.
 ```python
 from utils.foldseek_utils import get_struc_seq
 pdb_path = "assets/8ac8.cif"
@@ -132,7 +132,7 @@ print(seq[0])
 
 For textual alignment, we recommend using [ProTrek](https://github.com/westlake-repl/ProTrek) to calculate the sequence-text similarity score.
 
-For foldability, we recommend using pLDDT and PAE, outputted by [Alphafold series](https://golgi.sandbox.google.com/) or [ESMFold](https://github.com/facebookresearch/esm).
+For foldability, we recommend using pLDDT and PAE, output by [AlphaFold series](https://golgi.sandbox.google.com/) or [ESMFold](https://github.com/facebookresearch/esm).
 
 
 ### Other resources

@@ -1,4 +1,3 @@
-import random
 from  models import ABSmodule
 from models.gpt2 import GPT2LMHeadModel, GPT2Config
 from transformers import T5EncoderModel, T5Config
@@ -14,7 +13,7 @@ class StructureTokenPredictionModel(ABSmodule):
         self.lm = T5EncoderModel(lm_config)
         try:
             model_config["lm_emb_dim"] = self.lm.config.hidden_size
-        except:
+        except AttributeError:
             model_config["lm_emb_dim"] = self.lm.config.d_model
     
         # ===================== Protein Sequence Encoder With Textual Adapter ===================== #

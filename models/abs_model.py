@@ -5,7 +5,7 @@ class ABSmodule(nn.Module, ABC):
 
     @abstractmethod
     def infer_text(self, batch, **kwargs):
-        raise NotImplemented
+        raise NotImplementedError
     
     @abstractmethod
     def forward(self, batch: dict) -> dict:
@@ -15,5 +15,5 @@ class ABSmodule(nn.Module, ABC):
         Output:
             A dictionary containing the outputs of the model
         '''
-        raise NotImplemented
+        raise NotImplementedError
 

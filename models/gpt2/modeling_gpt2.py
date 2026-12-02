@@ -1355,9 +1355,9 @@ class GPT2LMHeadModel(GPT2PreTrainedModel):
             probs = nn.functional.softmax(next_token_scores, dim=-1)
             next_tokens = torch.multinomial(probs, num_samples=1).squeeze(1)
 
-            # Modified by fengyuan: to get the possibility of the choisen token
-            next_token_possibilities = probs[range(batch_size), next_tokens]
-            log_p[:, input_ids.shape[1] - 1] = next_token_possibilities.log() * unfinished_sequences
+            # Modified by fengyuan: to get the probability of the chosen token
+            next_token_probabilities = probs[range(batch_size), next_tokens]
+            log_p[:, input_ids.shape[1] - 1] = next_token_probabilities.log() * unfinished_sequences
 
             # finished sentences should have their next token be a padding token
             if eos_token_id is not None:

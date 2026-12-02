@@ -1,22 +1,6 @@
-import random
-import torch
 from  models import ABSmodule
 from models.esm2 import EsmForMaskedLM
 from transformers import BertModel, BertConfig, EsmConfig
-from collections import OrderedDict
-
-class NullLogger:
-    def info(self, *args, **kwargs):
-        pass
-
-    def warning(self, *args, **kwargs):
-        pass
-
-    def error(self, *args, **kwargs):
-        pass
-
-    def exception(self, *args, **kwargs):
-        pass
 
 class SaProtIFModel(ABSmodule):
     def __init__(self, model_config):

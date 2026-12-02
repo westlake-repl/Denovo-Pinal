@@ -8,7 +8,6 @@ import torch.nn as nn
 import logging
 from rich.logging import RichHandler
 from tqdm import tqdm
-import math
 from models import StructureTokenPredictionModel, SaProtIFModel
 
 T2struct_NAMES=["T2struct-1.2B", "T2struct-15.5B"]
@@ -26,7 +25,7 @@ TO_LIST = lambda seq: [
             seq[i, ...].detach().cpu().numpy().tolist() for i in range(seq.shape[0])
         ]
 
-def load_T2Struct(cfg, model_name):
+def load_T2struct(cfg, model_name):
     model =  StructureTokenPredictionModel(cfg.model).to(torch.bfloat16) # Since we train the model with bfloat16
 
     model_path = os.path.join(MODEL_ROOT, model_name, T2STRUCT)
@@ -47,7 +46,7 @@ def load_T2Struct(cfg, model_name):
     return model.to(DEVICE)
 
     
-def load_T2Struct_tokenizers(cfg):
+def load_T2struct_tokenizers(cfg):
     text_tokenizer =  AutoTokenizer.from_pretrained(cfg.model["lm"])
     structure_tokenizer = EsmTokenizer.from_pretrained(cfg.model["tokenizer"])
     return text_tokenizer, structure_tokenizer
@@ -67,13 +66,13 @@ def load_SaProt_tokenizers(cfg):
     return SaProt_tokenizer, text_tokenizer
     
 
-def load_T2Struct_and_tokenizers():
+def load_T2struct_and_tokenizers():
     assert T2struct_NAME in T2struct_NAMES
     logger.info("T2struct Model: " + T2struct_NAME)
     cfg = OmegaConf.load(os.path.join(MODEL_ROOT, T2struct_NAME, "config.yaml"))
-    model = load_T2Struct(cfg, T2struct_NAME)
+    model = load_T2struct(cfg, T2struct_NAME)
     model = model.eval()
-    text_tokenizer, structure_tokenizer = load_T2Struct_tokenizers(cfg)
+    text_tokenizer, structure_tokenizer = load_T2struct_tokenizers(cfg)
     return model, text_tokenizer, structure_tokenizer
 
 def load_SaProtT_and_tokenizers(SaProt_name="SaProt-T"):
@@ -98,12 +97,12 @@ def load_pinal():
     logger.info("Loading Pinal...")
     # global t2struct, text_tokenizer, structure_tokenizer, saprot, saprot_text_tokenizer, saprot_tokenizer
     
-    t2struct, text_tokenizer, structure_tokenizer = load_T2Struct_and_tokenizers()
+    t2struct, text_tokenizer, structure_tokenizer = load_T2struct_and_tokenizers()
     saprot, saprot_text_tokenizer, saprot_tokenizer = load_SaProtT_and_tokenizers()
     logger.info("Pinal loaded successfully.")
     return t2struct, text_tokenizer, structure_tokenizer, saprot, saprot_text_tokenizer, saprot_tokenizer
 
-def T2StructDefaultGenerationConfig(temperature):
+def T2structDefaultGenerationConfig(temperature):
     return GenerationConfig(
         temperature=temperature,
         top_k=40,
@@ -116,7 +115,7 @@ def T2StructDefaultGenerationConfig(temperature):
     )
 
 @torch.no_grad()
-def T2StructPrepareGenerationInputs(t2struct, desc, text_tokenizer, structure_tokenizer):
+def T2structPrepareGenerationInputs(t2struct, desc, text_tokenizer, structure_tokenizer):
     batch = {}
     desc_encodings = text_tokenizer(
         desc,
@@ -143,13 +142,13 @@ def T2StructPrepareGenerationInputs(t2struct, desc, text_tokenizer, structure_to
         "encoder_attention_mask": text_attention_mask,
     }
     
-def T2StructGeneration(t2struct, T2StructGenerationDict, T2StructGenerationConfig, structure_tokenizer):
+def T2structGeneration(t2struct, T2structGenerationDict, T2structGenerationConfig, structure_tokenizer):
     sample_results = t2struct.plm.generate(
         do_sample=True,
-        generation_config=T2StructGenerationConfig,
+        generation_config=T2structGenerationConfig,
         num_return_sequences=1,
         return_dict_in_generate=True, 
-        **T2StructGenerationDict
+        **T2structGenerationDict
     )
     return {
         "structure": structure_tokenizer.batch_decode(TO_LIST(sample_results.sequences)),
@@ -199,19 +198,19 @@ def SaProtGeneration(saprot, SaProtInputDict, saprot_tokenizer, saprot_sample_ty
         predicted_token = torch.multinomial(torch.softmax((logits / multinomial_temperature).reshape(-1, vocab_size), dim=-1), 1).squeeze().reshape(bs, seq_len)
     else:
         predicted_token = logits.argmax(-1)
-    probs = nn.functional.softmax(logits, dim=-1)
-    predicted_probs = torch.gather(probs, dim=-1, index=predicted_token.unsqueeze(-1)).squeeze()
-    sequence_log_p = torch.sum(predicted_probs.log() * SaProtInputDict["prot_masks"], dim=-1).to(torch.float32)
+    log_probs = nn.functional.log_softmax(logits.float(), dim=-1)
+    predicted_log_probs = torch.gather(log_probs, dim=-1, index=predicted_token.unsqueeze(-1)).squeeze(-1)
+    sequence_log_p = torch.sum(predicted_log_probs * SaProtInputDict["prot_masks"], dim=-1).to(torch.float32)
     
     predicted_token_list = list(predicted_token)
     predicted_token_list = [saprot_tokenizer.convert_ids_to_tokens(i) for i in predicted_token_list]
     sequence_token_list = []
-    for i, predicted_token in enumerate(predicted_token_list):
+    for tokens in predicted_token_list:
         cur_list = []
-        for i in predicted_token[1:]:
-            if i[0] == "<":
+        for token in tokens[1:]:
+            if token[0] == "<":
                 break
-            cur_list.append(i[0])
+            cur_list.append(token[0])
         sequence_token_list.append(cur_list)
 
     if SaProtInputDict.get("sequences") is not None:
@@ -241,12 +240,12 @@ def PinalDesign(desc, num, t2struct, text_tokenizer, structure_tokenizer, saprot
     structures, structures_logp, sequences, sequences_logp = [], [], [], []
     
     # prepare input
-    T2StructGenerationDict = T2StructPrepareGenerationInputs(t2struct, desc, text_tokenizer, structure_tokenizer)
-    T2StructGenerationConfig = T2StructDefaultGenerationConfig(temperature)
+    T2structGenerationDict = T2structPrepareGenerationInputs(t2struct, desc, text_tokenizer, structure_tokenizer)
+    T2structGenerationConfig = T2structDefaultGenerationConfig(temperature)
     for _ in tqdm(range(num), desc="Designing...", total=num):
 
         ## t2struct generation
-        t2struct_res = T2StructGeneration(t2struct, T2StructGenerationDict, T2StructGenerationConfig, structure_tokenizer)
+        t2struct_res = T2structGeneration(t2struct, T2structGenerationDict, T2structGenerationConfig, structure_tokenizer)
         structures.extend(t2struct_res["structure"])
         structures_logp.extend(t2struct_res["structure_logp"])
         

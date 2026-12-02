@@ -1,4 +1,3 @@
-import torch 
 import os
 import logging
 from rich.logging import RichHandler
@@ -7,7 +6,6 @@ from accelerate import Accelerator, InitProcessGroupKwargs
 from accelerate.utils import set_seed
 from datetime import timedelta
 import sys
-import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 from utils.design_utils import load_pinal, PinalDesign
 
@@ -27,7 +25,7 @@ if __name__ == "__main__":
     parser.add_argument("--output_dir", type=str, required=True)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    assert not (args.saprot_sample_type == "argmax" and args.multinomial_temperature != 0.3) , "If you choose argmax, the specific multinomial_temperature would be of no use."
+    assert not (args.saprot_sample_type == "argmax" and args.multinomial_temperature != 0.3) , "If you choose argmax, the specified multinomial_temperature would be of no use."
 
     timeout_kwargs = InitProcessGroupKwargs(timeout=timedelta(hours=4))
     accelerator = Accelerator(kwargs_handlers=[timeout_kwargs])
@@ -57,7 +55,6 @@ if __name__ == "__main__":
 
     t2struct, text_tokenizer, structure_tokenizer, saprot, saprot_text_tokenizer, saprot_tokenizer = load_pinal()
 
-    rank = accelerator.process_index
     design_num, remainder = divmod(design_num, accelerator.num_processes)
     design_num += int(rank < remainder)
     

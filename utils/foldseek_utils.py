@@ -3,10 +3,7 @@ Modified from Jin Su: https://github.com/westlake-repl/SaProt/blob/main/utils/fo
 '''
 import os
 import time
-import numpy as np
 import sys
-
-from Bio.PDB import PDBParser, MMCIFParser
 
 
 sys.path.append(".")
