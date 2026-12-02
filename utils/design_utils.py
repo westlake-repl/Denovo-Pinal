@@ -66,17 +66,18 @@ def load_SaProt_tokenizers(cfg):
     return SaProt_tokenizer, text_tokenizer
     
 
-def load_T2struct_and_tokenizers():
-    assert T2struct_NAME in T2struct_NAMES
-    logger.info("T2struct Model: " + T2struct_NAME)
-    cfg = OmegaConf.load(os.path.join(MODEL_ROOT, T2struct_NAME, "config.yaml"))
-    model = load_T2struct(cfg, T2struct_NAME)
+def load_T2struct_and_tokenizers(model_name=None):
+    name = model_name or T2struct_NAME
+    assert name in T2struct_NAMES or os.path.isdir(os.path.join(MODEL_ROOT, name)), f"Unknown T2struct model: {name}"
+    logger.info("T2struct Model: " + name)
+    cfg = OmegaConf.load(os.path.join(MODEL_ROOT, name, "config.yaml"))
+    model = load_T2struct(cfg, name)
     model = model.eval()
     text_tokenizer, structure_tokenizer = load_T2struct_tokenizers(cfg)
     return model, text_tokenizer, structure_tokenizer
 
 def load_SaProtT_and_tokenizers(SaProt_name="SaProt-T"):
-    assert SaProt_name in SAPROT_NAMES
+    assert SaProt_name in SAPROT_NAMES or os.path.isdir(os.path.join(MODEL_ROOT, SaProt_name)), f"Unknown SaProt model: {SaProt_name}"
     cfg = OmegaConf.load(os.path.join(MODEL_ROOT, SaProt_name, "config.yaml"))
     model = load_SaProtT(cfg, SaProt_name)
     model = model.eval()
@@ -85,7 +86,7 @@ def load_SaProtT_and_tokenizers(SaProt_name="SaProt-T"):
 
 
 def load_SaProtO_and_tokenizers(SaProt_name="SaProt-O"):
-    assert SaProt_name in SAPROT_NAMES
+    assert SaProt_name in SAPROT_NAMES or os.path.isdir(os.path.join(MODEL_ROOT, SaProt_name)), f"Unknown SaProt model: {SaProt_name}"
     cfg = OmegaConf.load(os.path.join(MODEL_ROOT, SaProt_name, "config.yaml"))
     model = load_SaProtT(cfg, SaProt_name)
     model = model.eval()
@@ -93,16 +94,16 @@ def load_SaProtO_and_tokenizers(SaProt_name="SaProt-O"):
     return model, text_tokenizer, SaProt_tokenizer
 
 
-def load_pinal():
+def load_pinal(t2struct_name=None, saprot_name="SaProt-T"):
     logger.info("Loading Pinal...")
     # global t2struct, text_tokenizer, structure_tokenizer, saprot, saprot_text_tokenizer, saprot_tokenizer
     
-    t2struct, text_tokenizer, structure_tokenizer = load_T2struct_and_tokenizers()
-    saprot, saprot_text_tokenizer, saprot_tokenizer = load_SaProtT_and_tokenizers()
+    t2struct, text_tokenizer, structure_tokenizer = load_T2struct_and_tokenizers(t2struct_name)
+    saprot, saprot_text_tokenizer, saprot_tokenizer = load_SaProtT_and_tokenizers(saprot_name)
     logger.info("Pinal loaded successfully.")
     return t2struct, text_tokenizer, structure_tokenizer, saprot, saprot_text_tokenizer, saprot_tokenizer
 
-def T2structDefaultGenerationConfig(temperature):
+def T2structDefaultGenerationConfig(temperature, min_length=64):
     return GenerationConfig(
         temperature=temperature,
         top_k=40,
@@ -111,7 +112,7 @@ def T2structDefaultGenerationConfig(temperature):
         num_beams=1,
         repetition_penalty=1.0,
         max_length=1024,
-        min_length=64,
+        min_length=min_length,
     )
 
 @torch.no_grad()
@@ -142,11 +143,11 @@ def T2structPrepareGenerationInputs(t2struct, desc, text_tokenizer, structure_to
         "encoder_attention_mask": text_attention_mask,
     }
     
-def T2structGeneration(t2struct, T2structGenerationDict, T2structGenerationConfig, structure_tokenizer):
+def T2structGeneration(t2struct, T2structGenerationDict, T2structGenerationConfig, structure_tokenizer, num_return_sequences=1):
     sample_results = t2struct.plm.generate(
         do_sample=True,
         generation_config=T2structGenerationConfig,
-        num_return_sequences=1,
+        num_return_sequences=num_return_sequences,
         return_dict_in_generate=True, 
         **T2structGenerationDict
     )
@@ -155,7 +156,7 @@ def T2structGeneration(t2struct, T2structGenerationDict, T2structGenerationConfi
         "structure_logp": torch.sum(sample_results.log_p, dim=-1).cpu().numpy().tolist(),
     }
 
-def SaProtPrepareGenerationInputs(structures, desc, saprot_text_tokenizer, saprot_tokenizer, sequences=None):
+def SaProtPrepareGenerationInputs(structures, desc, saprot_text_tokenizer, saprot_tokenizer, sequences=None, max_prot_length=1024, max_text_length=512):
     saprot_input = []
     if sequences is not None:
         if len(sequences) != len(structures):
@@ -169,13 +170,13 @@ def SaProtPrepareGenerationInputs(structures, desc, saprot_text_tokenizer, sapro
     else:
         for structure in structures:
             saprot_input.append("#" + "#".join([i for i in structure.split() if i.isalpha() or i == "#"]))
-    inputs = saprot_tokenizer(saprot_input, return_tensors="pt", max_length=1024, truncation=True, padding="max_length")
+    inputs = saprot_tokenizer(saprot_input, return_tensors="pt", max_length=max_prot_length, truncation=True, padding="max_length")
     inputs = {k: v.to(DEVICE) for k, v in inputs.items()}
     encodings = saprot_text_tokenizer(
         desc,
         padding="longest", # max_length,longest
         truncation=True,
-        max_length=512,
+        max_length=max_text_length,
         return_tensors="pt",
     )
     saprot_text_ids = encodings["input_ids"].to(DEVICE)

@@ -1,0 +1,9 @@
+gradio>=4.0.0
+gradio_client
+fastapi
+uvicorn
+requests
+pandas>=2.0.0
+tabulate
+pytz
+lmdb

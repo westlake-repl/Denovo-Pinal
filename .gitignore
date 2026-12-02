@@ -5,3 +5,16 @@ outputs
 .vscode/settings.json
 rbt/search/wetlab_seqs_mmseqs_hit.tsv
 rbt
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+app/.env
+app/.env.*
+!app/.env.example
+
+# App runtime state & logs
+app/backend/servers/**/cache/
+app/backend/servers/**/server_list/
+app/logs/
